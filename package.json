@@ -1,0 +1,14 @@
+{
+  "name": "llm-pool",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "本地 OpenAI 兼容聚合网关：把多个上游 key 收进一个 baseURL，按优先级自动换挡、冷却与故障转移",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test test/router.test.mjs test/gateway.test.mjs test/console.test.mjs test/estimate.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

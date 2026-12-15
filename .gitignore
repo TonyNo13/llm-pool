@@ -1,0 +1,26 @@
+# 本机实例配置（各自的上游、池、优先级都在里面；仓库只留 *.example.json 模板）
+config.json
+
+# 密钥与凭据（绝不提交）
+secrets.json
+*.credentials.yaml
+.env
+.env.*
+
+# 本地快捷方式（内嵌 POOL_TOKEN，仅自用）
+控制台.url
+
+# 运行状态与日志（每次运行产生，无版本价值）
+state.json
+logs/
+
+# 备份
+*.bak
+*.bak-*
+
+# 依赖
+node_modules/
+
+# 系统
+.DS_Store
+Thumbs.db

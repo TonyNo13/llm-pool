@@ -1,0 +1,10 @@
+# dsh-llm-pool bundle patch：随 DSH 启停一行 supervisor。
+# 安装：在 profile 目录执行（把路径换成你自己放 llm-pool 的地方）
+#   dsh plugin --profile desktop add "link:<你放 llm-pool 的路径>/dsh-plugin"
+# 紧急停用（不卸载）：在 profile 的 cordis.patch.yml 顶层数组最前面加
+#   - id: llm-pool-supervisor
+#     name: dsh-llm-pool
+#     disabled: true
+- insert:
+    - id: llm-pool-supervisor
+      name: dsh-llm-pool

@@ -1,0 +1,78 @@
+{
+  "listen": {
+    "host": "127.0.0.1",
+    "port": 8790
+  },
+  "auth": {
+    "token": "${POOL_TOKEN}"
+  },
+  "server": {
+    "maxBodyBytes": 33554432
+  },
+  "policy": {
+    "maxAttemptsPerUpstream": 2,
+    "retryDelayMs": 700,
+    "minGapMs": 1000,
+    "firstByteTimeoutMs": 60000,
+    "requestTimeoutMs": 1800000,
+    "streamIdleTimeoutMs": 180000,
+    "waitForCooldownMs": 10000,
+    "estimate": {
+      "cjkTokensPerChar": 0.7,
+      "otherTokensPerChar": 0.3,
+      "imageTokens": 1200,
+      "safetyFactor": 1.25
+    },
+    "cooldown": {
+      "throttleInitialMs": 8000,
+      "authInitialMs": 600000,
+      "serverInitialMs": 10000,
+      "multiplier": 2,
+      "maxMs": 120000
+    }
+  },
+  "models": [
+    {
+      "id": "chat",
+      "name": "chat",
+      "contextWindow": 1024000,
+      "image": true
+    },
+    {
+      "id": "text",
+      "name": "text",
+      "contextWindow": 512000,
+      "image": false
+    }
+  ],
+  "upstreams": [
+    {
+      "id": "provider-a",
+      "displayName": "示例上游 A（在控制台里改成你自己的）",
+      "priority": 90,
+      "enabled": true,
+      "baseURL": "https://api.example.com/v1/",
+      "apiKey": "${PROVIDER_A_KEY}",
+      "modelMap": {
+        "chat": "their-chat-model-id"
+      },
+      "maxInputTokens": 131072,
+      "supportsImages": true,
+      "minGapMs": 1000
+    },
+    {
+      "id": "provider-b",
+      "displayName": "示例上游 B（在控制台里改成你自己的）",
+      "priority": 80,
+      "enabled": true,
+      "baseURL": "https://api.example.com/v1/",
+      "apiKey": "${PROVIDER_B_KEY}",
+      "modelMap": {
+        "text": "their-text-model-id"
+      },
+      "maxInputTokens": 131072,
+      "supportsImages": false,
+      "minGapMs": 1000
+    }
+  ]
+}

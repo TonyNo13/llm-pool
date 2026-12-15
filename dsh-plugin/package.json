@@ -1,0 +1,17 @@
+{
+  "name": "dsh-llm-pool",
+  "version": "1.0.0",
+  "private": true,
+  "description": "启动 DSH 时自动拉起 llm-pool 本地聚合网关 / supervisor for the local llm-pool gateway",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

@@ -1,0 +1,1008 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>llm-pool 管理控制台</title>
+<style>
+:root{--bg:#0f1420;--card:#161d2e;--line:#243044;--fg:#e6ecf5;--sub:#8b98ad;
+      --good:#3ddc97;--warn:#ffb454;--bad:#ff6b6b;--na:#5b6472;--accent:#6ea8fe}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+     font:13px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+code{background:#0b1018;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12px}
+header{background:var(--card);border-bottom:1px solid var(--line);
+       display:flex;align-items:center;gap:16px;padding:10px 22px;flex-wrap:wrap}
+.brand{font-size:15px;font-weight:600}
+nav.tabs{display:flex;gap:6px}
+nav.tabs .tab{color:var(--sub);cursor:pointer;padding:6px 12px;border-radius:8px;user-select:none}
+nav.tabs .tab:hover{background:#6ea8fe14;color:var(--accent)}
+nav.tabs .tab.active{background:#6ea8fe22;color:var(--accent)}
+.hspace{flex:1}
+.live{font-size:11px;color:var(--good);display:flex;align-items:center;gap:5px}
+.live::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--good)}
+.live.off{color:var(--bad)} .live.off::before{background:var(--bad)}
+.dirty{font-size:11px;color:var(--warn);border:1px solid var(--warn);border-radius:14px;padding:2px 10px}
+.btn{background:var(--fg);color:#0f1420;border:none;border-radius:8px;padding:7px 14px;
+     font-size:12.5px;cursor:pointer;font-weight:500}
+.btn:hover{opacity:.85} .btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent)} .btn.danger{background:var(--bad)}
+.btn.sm{padding:4px 10px;font-size:12px}
+main{max-width:1120px;margin:0 auto;padding:22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.card h2{font-size:14.5px;margin:0 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sub{color:var(--sub);font-size:12px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.kpi .k{color:var(--sub);font-size:11px} .kpi .v{font-size:22px;font-weight:600;margin-top:2px}
+.v.good{color:var(--good)} .v.warn{color:var(--warn)} .v.bad{color:var(--bad)} .v.na{color:var(--na)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--sub);font-weight:500;font-size:11px}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.disabled td{opacity:.45}
+/* 拖拽中：被拖的行变淡，落点行上方/下方出现蓝条 */
+tr.dragging td{opacity:.3}
+tr.drag-over td{box-shadow:inset 0 3px 0 var(--accent)}
+tr[data-upstream]{cursor:grab}
+tr[data-upstream]:active{cursor:grabbing}
+.badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;border:1px solid;white-space:nowrap}
+.badge.ok{color:var(--good);border-color:var(--good);background:#3ddc9714}
+.badge.cool{color:var(--warn);border-color:var(--warn);background:#ffb45414}
+.badge.bad{color:var(--bad);border-color:var(--bad);background:#ff6b6b14}
+.badge.off{color:var(--na);border-color:var(--na)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:6px}
+.form .full{grid-column:1/-1}
+.form label{display:block}
+.form .lbl{color:var(--sub);font-size:11px;display:block;margin-bottom:3px}
+.form input,.form select{background:var(--bg);border:1px solid var(--line);border-radius:8px;
+     padding:7px 11px;color:var(--fg);font-size:12.5px;width:100%}
+.form input:focus,.form select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px #6ea8fe30}
+.form input:disabled{background:#0b1018;color:var(--na);cursor:not-allowed;border-style:dashed}
+.form .hint{color:var(--sub);font-size:11px;margin-top:2px}
+.editor-actions{display:flex;gap:10px;margin-top:14px;align-items:center}
+.mmap{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;width:100%}
+#u-models-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+#toast{position:fixed;bottom:22px;right:22px;padding:11px 18px;border-radius:10px;color:#0f1420;
+       font-weight:600;z-index:200;opacity:0;transition:opacity .25s;font-size:13px;max-width:60vw}
+#toast.show{opacity:1} #toast.ok{background:var(--good)} #toast.err{background:var(--bad)} #toast.warn{background:var(--warn)}
+/* 日志换挡链路里：失败过的上游标红，错误原因放 title 悬停 */
+code.err{color:var(--bad);border-color:var(--bad)}
+.empty{padding:22px;text-align:center;color:var(--sub)}
+.tok{background:var(--bg);border:1px solid var(--line);border-radius:8px;
+     padding:6px 10px;color:var(--fg);font-size:12px;width:150px}
+.tok:focus{outline:none;border-color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">llm-pool 控制台</div>
+  <nav class="tabs">
+    <div class="tab active" data-tab="overview">概览</div>
+    <div class="tab" data-tab="upstreams">上游管理</div>
+    <div class="tab" data-tab="models">模型池</div>
+    <div class="tab" data-tab="logs">日志</div>
+  </nav>
+  <div class="hspace"></div>
+  <span class="live" id="live">连接中…</span>
+  <span class="dirty" id="dirty" hidden>有未保存的修改</span>
+  <button class="btn" id="revert" disabled>放弃修改</button>
+  <button class="btn primary" id="save" disabled>保存并热重载</button>
+  <input id="token-input" class="tok" type="password" placeholder="口令 POOL_TOKEN" title="secrets.json 里的 POOL_TOKEN">
+  <button class="btn sm" id="apply-token">连接</button>
+</header>
+<main id="main"></main>
+<div id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, root) { return (root || document).querySelector(s); };
+  var main = $('#main');
+
+  // ---- 状态 ----
+  var TAB = 'overview';
+  var state = null;            // /console/api/state 的最新只读快照
+  var draft = null;            // 编辑副本 { models: [], upstreams: [] }
+  var dirty = false;
+  var editing = null;          // null | 'new' | upstreamId
+  var newPrefillPool = '';     // 'new' 时从哪个池的点进来的，用于表单提示
+  var editingModel = null;     // null | 'new' | modelId
+  var logsData = null;         // /console/api/logs 的结果（倒序）
+  var fetchedModels = [];      // 编辑器里「拉取模型」得到的上游模型 {id, contextWindow?, maxOutput?, image?}
+  var lastMmapFocus = null;    // 最近聚焦的 modelMap 输入框，chip 点击时填入它
+  var toolsBusy = false;       // 拉取/测试进行中，防重复点击
+  var token = urlToken() || sessionStorage.getItem('llm-pool-token') || '';
+  var pollTimer = null;
+
+  /** 支持 /console?token=xxx 直连（DSH/脚本一键打开），不落本地存储之外的地方。 */
+  function urlToken() {
+    var match = /[?&]token=([^&]*)/.exec(location.search || '');
+    if (!match) return '';
+    try { return decodeURIComponent(match[1]).trim(); } catch { return ''; }
+  }
+
+  // ---- 工具 ----
+  function esc(s) {
+    if (s === null || s === undefined) return '';
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function pct(r) { return r === null || r === undefined ? '—' : (r * 100).toFixed(1) + '%'; }
+  /** snapshot 不带 denom，前端按 ok/(ok+429+鉴权+5xx) 复算（与 /stats 口径一致）。 */
+  function rateOf(st) {
+    st = st || {};
+    var d = (st.ok || 0) + (st.throttled || 0) + (st.authFailed || 0) + (st.serverErrors || 0);
+    return d > 0 ? (st.ok || 0) / d : null;
+  }
+  function denomOf(st) {
+    st = st || {};
+    return (st.ok || 0) + (st.throttled || 0) + (st.authFailed || 0) + (st.serverErrors || 0);
+  }
+  function toast(msg, kind) {
+    var t = $('#toast');
+    t.textContent = msg;
+    t.className = 'show ' + (kind || 'ok');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.className = ''; }, 2800);
+  }
+  /** 未授权时：聚焦右上口令输入框（不用 window.prompt，它会卡住渲染线程）。 */
+  function askToken() {
+    var input = $('#token-input');
+    if (input) { input.value = token; input.focus(); }
+    if (token) toast('口令被拒绝，请检查 POOL_TOKEN', 'err');
+    else toast('请输入网关口令（secrets.json 的 POOL_TOKEN）', 'warn');
+    return false;
+  }
+
+  /** 读取右上输入框的口令并重新加载。 */
+  function applyToken() {
+    var input = $('#token-input');
+    token = (input ? input.value : '').trim();
+    sessionStorage.setItem('llm-pool-token', token);
+    load();
+  }
+
+  function apiUrl(path) { return '/console/api' + path; }
+  function api(path, opts) {
+    var headers = { 'content-type': 'application/json' };
+    if (token) headers['authorization'] = 'Bearer ' + token;
+    opts = opts || {};
+    return fetch(apiUrl(path), { method: opts.method || 'GET', headers: headers, body: opts.body })
+      .then(function (res) {
+        if (res.status === 401) {
+          $('#live').textContent = '未授权';
+          $('#live').classList.add('off');
+          throw new Error('unauthorized');
+        }
+        return res;
+      });
+  }
+
+  function json(res) { return res.json(); }
+
+  // ---- 数据 ----
+  function load() {
+    return api('/state').then(json).then(function (payload) {
+      state = payload;
+      draft = { models: clone(payload.models), upstreams: clone(payload.upstreams) };
+      dirty = false;
+      editing = null; editingModel = null;
+      $('#live').textContent = '网关在线';
+      $('#live').classList.remove('off');
+      render();
+    }).catch(function (e) {
+      if (e.message === 'unauthorized') {
+        $('#live').textContent = '待输入口令';
+        $('#live').classList.add('off');
+        main.innerHTML = '<div class="card"><h2>需要网关口令</h2>' +
+          '<p class="sub">在右上角输入 <code>POOL_TOKEN</code>（<code>secrets.json</code> 里的网关口令）后点「连接」。</p></div>';
+        askToken();
+      } else {
+        $('#live').textContent = '连接失败';
+        $('#live').classList.add('off');
+        main.innerHTML = '<div class="card"><h2>连接失败</h2><p class="sub">网关未响应 /console/api/state：' + esc(e.message) + '</p></div>';
+      }
+    });
+  }
+  function clone(o) { return JSON.parse(JSON.stringify(o === undefined ? null : o)); }
+
+  function setDirty(v) {
+    dirty = v;
+    $('#dirty').hidden = !v;
+    $('#save').disabled = !v;
+    $('#revert').disabled = !v;
+  }
+
+  function save() {
+    if (!dirty) return;
+    api('/config', { method: 'POST', body: JSON.stringify(draft) })
+      .then(function (res) { return res.json().then(function (body) { return { ok: res.ok, body: body }; }); })
+      .then(function (out) {
+        if (out.ok) {
+          state = out.body.state;
+          draft = { models: clone(state.models), upstreams: clone(state.upstreams) };
+          setDirty(false);
+          editing = null; editingModel = null;
+          toast('已保存并热重载');
+          render();
+        } else {
+          var msg = (out.body && out.body.error && out.body.error.message) || '保存失败';
+          toast(msg, 'err');
+        }
+      })
+      .catch(function (e) { toast('保存失败：' + e.message, 'err'); });
+  }
+
+  // ---- 渲染 ----
+  function runtimeUpstream(id) {
+    if (!state || !state.runtime || !state.runtime.upstreams) return null;
+    for (var i = 0; i < state.runtime.upstreams.length; i++) {
+      if (state.runtime.upstreams[i].id === id) return state.runtime.upstreams[i];
+    }
+    return null;
+  }
+  function healthBadge(rt) {
+    if (!rt) return '<span class="badge off">未知</span>';
+    if (!rt.enabled) return '<span class="badge off">停用</span>';
+    if (rt.healthy) return '<span class="badge ok">健康</span>';
+    if (rt.cooldownMs > 0) return '<span class="badge cool">冷却 ' + Math.ceil(rt.cooldownMs / 1000) + 's</span>';
+    return '<span class="badge bad">异常</span>';
+  }
+
+  function render() {
+    if (TAB === 'overview') main.innerHTML = overviewPage();
+    else if (TAB === 'upstreams') main.innerHTML = upstreamsPage();
+    else if (TAB === 'models') main.innerHTML = modelsPage();
+    else if (TAB === 'logs') {
+      main.innerHTML = logsPage();
+      if (!logsData) loadLogs();
+    }
+    bindMain();
+  }
+
+  /** 切换标签页并写入 URL hash（replaceState 不污染浏览器历史），刷新后能回到同一页 */
+  function setTab(name) {
+    TAB = name;
+    document.querySelectorAll('nav.tabs .tab').forEach(function (x) {
+      x.classList.toggle('active', x.getAttribute('data-tab') === name);
+    });
+    if (location.hash !== '#tab=' + name) history.replaceState(null, '', '#tab=' + name);
+  }
+
+  /** 进编辑器前记下列表滚动位置；保存草稿/取消返回时接上，方便接着编辑下一条 */
+  var listScrollY = 0;
+  function rememberScroll() { if (!editing && !editingModel) listScrollY = window.scrollY; }
+  function restoreScroll() { window.scrollTo(0, listScrollY); }
+
+  function overviewPage() {
+    var rt = (state && state.runtime) || { gateway: { requests: 0, switched: 0, exhausted: 0, streamErrors: 0 } };
+    var gw = rt.gateway || {};
+    var ups = (rt.upstreams || []);
+    var enabled = ups.filter(function (u) { return u.enabled; });
+    var healthy = ups.filter(function (u) { return u.healthy; });
+    var throttled = ups.reduce(function (a, u) { return a + (u.stats ? u.stats.throttled : 0); }, 0);
+
+    var kpis = [
+      ['健康上游', healthy.length + '/' + ups.length, healthy.length === ups.length ? 'good' : (healthy.length ? 'warn' : 'bad')],
+      ['总请求数', String(gw.requests || 0), ''],
+      ['自动换挡次数', String(gw.switched || 0), ''],
+      ['池全部不可用', String(gw.exhausted || 0), gw.exhausted ? 'warn' : ''],
+      ['累计 429', String(throttled), throttled ? 'warn' : ''],
+      ['流中断', String(gw.streamErrors || 0), ''],
+    ];
+    var kpiHtml = kpis.map(function (k) {
+      return '<div class="kpi"><div class="k">' + k[0] + '</div><div class="v ' + k[2] + '">' + esc(k[1]) + '</div></div>';
+    }).join('');
+
+    // 每个池一张卡片：标题是池汇总（窗口/多模态/健康数），表里是该池上游的实时明细
+    var cards = (state ? state.models : []).map(function (m) {
+      var serving = draft.upstreams.filter(function (u) { return (u.modelMap || {})[m.id]; })
+        .sort(function (a, b) { return (b.priority || 0) - (a.priority || 0); });
+      var rtServing = serving.map(function (u) { return runtimeUpstream(u.id); }).filter(Boolean);
+      var h = rtServing.filter(function (u) { return u.healthy; }).length;
+      var badgeCls = h === 0 ? 'bad' : (rtServing.length && h === rtServing.length ? 'ok' : 'cool');
+      var rows = serving.map(function (u) {
+        var rt = runtimeUpstream(u.id) || {};
+        var st = rt.stats || {};
+        return '<tr class="' + (u.enabled === false ? 'disabled' : '') + '">' +
+          '<td class="num">' + esc(u.priority) + '</td>' +
+          '<td>' + esc(u.displayName || u.id) + '<div class="sub"><code>' + esc(u.id) + '</code></div></td>' +
+          '<td><b>' + esc((u.modelMap || {})[m.id] || '') + '</b></td>' +
+          '<td>' + pct(rateOf(st)) + '</td>' +
+          '<td class="num">' + String(st.ok || 0) + '/' + String(denomOf(st)) + '</td>' +
+          '<td class="num">' + String(st.throttled || 0) + '</td>' +
+          '<td class="num">' + String(st.serverErrors || 0) + '</td>' +
+          '<td>' + healthBadge(rt) + '</td></tr>';
+      }).join('');
+      return '<div class="card"><h2>池 <code>' + esc(m.id) + '</code>' +
+        '<span class="sub">' + esc(m.name || m.id) + ' · 窗口 ' + Number(m.contextWindow || 0).toLocaleString() + ' · ' + (m.image ? '多模态' : '纯文本') + '</span>' +
+        '<span class="badge ' + badgeCls + '">' + h + '/' + rtServing.length + ' 健康</span></h2>' +
+        '<table><thead><tr><th>优先级</th><th>上游</th><th>映射模型</th><th>成功率</th><th>成功/有效</th><th>429</th><th>5xx</th><th>状态</th></tr></thead><tbody>' +
+        (rows || '<tr><td colspan="8" class="empty">此池暂无上游服务</td></tr>') + '</tbody></table></div>';
+    }).join('');
+
+    // 未分配到任何池的上游也兜底展示，避免概览页看不见
+    var unassigned = draft.upstreams.filter(function (u) {
+      return !(u.modelMap && state && draft.models.some(function (m) { return u.modelMap[m.id]; }));
+    });
+    if (unassigned.length) {
+      cards += '<div class="card"><h2>未分配（modelMap 未映射到任何池）</h2><table><thead><tr><th>上游</th><th>成功率</th><th>成功/有效</th><th>429</th><th>状态</th></tr></thead><tbody>' +
+        unassigned.map(function (u) {
+          var rt = runtimeUpstream(u.id) || {};
+          var st = rt.stats || {};
+          return '<tr class="' + (u.enabled === false ? 'disabled' : '') + '">' +
+            '<td>' + esc(u.displayName || u.id) + '<div class="sub"><code>' + esc(u.id) + '</code></div></td>' +
+            '<td>' + pct(rateOf(st)) + '</td>' +
+            '<td class="num">' + String(st.ok || 0) + '/' + String(denomOf(st)) + '</td>' +
+            '<td class="num">' + String(st.throttled || 0) + '</td>' +
+            '<td>' + healthBadge(rt) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+
+    return '<div class="grid3">' + kpiHtml + '</div>' + (cards || '<div class="card"><div class="empty">没有配置任何池</div></div>');
+  }
+
+  function keyCell(u) {
+    var ref = /^\$\{([A-Za-z0-9_]+)\}$/.exec(String(u.apiKey || ''));
+    if (ref) {
+      var badge = u.keySet ? '<span class="badge ok">已设置</span>' : '<span class="badge bad">未设置</span>';
+      return '<code>' + esc(u.apiKey) + '</code>&nbsp;' + badge +
+        (u.keyMask ? '<div class="sub">' + esc(u.keyMask) + '</div>' : '');
+    }
+    if (u.keyMask) return '<div class="sub">' + esc(u.keyMask) + '（明文存于 config.json，建议改成 ${引用}）</div>';
+    return '<span class="sub">未设置</span>';
+  }
+
+  function upstreamsPage() {
+    if (editing) return upstreamEditor();
+    // 按池分组：一个上游出现在它服务的每个池里；服务多个池的会在副标题标注其他池。
+    var cards = (draft.models || []).map(function (m) {
+      var serving = draft.upstreams.filter(function (u) { return (u.modelMap || {})[m.id]; })
+        .sort(function (a, b) { return (b.priority || 0) - (a.priority || 0); });
+      var rtAll = serving.map(function (u) { return runtimeUpstream(u.id); }).filter(Boolean);
+      var healthy = rtAll.filter(function (u) { return u.healthy; }).length;
+      var rows = serving.map(function (u) {
+        var others = Object.keys(u.modelMap || {}).sort().filter(function (k) { return k !== m.id; })
+          .map(function (k) { return '<code>' + esc(k) + '→' + esc(u.modelMap[k]) + '</code>'; }).join(' ');
+        var rt = runtimeUpstream(u.id);
+        return '<tr class="' + (u.enabled === false ? 'disabled' : '') + '" draggable="true" data-upstream="' + esc(u.id) + '" data-pool="' + esc(m.id) + '">' +
+          '<td class="num">' + esc(u.priority) + '</td>' +
+          '<td>' + esc(u.displayName || u.id) + '<div class="sub"><code>' + esc(u.id) + '</code></div></td>' +
+          '<td><b>' + esc(u.modelMap[m.id]) + '</b>' + (others ? '<div class="sub">另服务 ' + others + '</div>' : '') + '</td>' +
+          '<td>' + keyCell(u) + '</td>' +
+          '<td>' + healthBadge(rt) + '</td>' +
+          '<td style="white-space:nowrap">' +
+            '<button class="btn sm" data-op="toggle" data-id="' + esc(u.id) + '">' + (u.enabled === false ? '启用' : '停用') + '</button> ' +
+            '<button class="btn sm" data-op="edit" data-id="' + esc(u.id) + '">编辑</button> ' +
+            '<button class="btn sm" data-op="dup" data-id="' + esc(u.id) + '">复制</button> ' +
+            '<button class="btn sm danger" data-op="del" data-id="' + esc(u.id) + '">删除</button>' +
+          '</td></tr>';
+      }).join('');
+      return '<div class="card"><h2>池 <code>' + esc(m.id) + '</code>' +
+        '<span class="sub">' + esc(m.name || m.id) + ' · 窗口 ' + Number(m.contextWindow || 0).toLocaleString() + ' · ' + (m.image ? '多模态' : '纯文本') + '</span>' +
+        '<span class="badge ' + (healthy === 0 ? 'bad' : (rtAll.length && healthy === rtAll.length ? 'ok' : 'cool')) + '">' + healthy + '/' + rtAll.length + ' 健康</span></h2>' +
+        '<table><thead><tr><th>优先级</th><th>上游（key）</th><th>映射模型</th><th>key</th><th>实时状态</th><th>操作</th></tr></thead><tbody>' +
+        (rows || '<tr><td colspan="6" class="empty">此池暂无上游服务</td></tr>') + '</tbody></table>' +
+        '<div style="margin-top:10px"><button class="btn sm primary" data-op="new" data-pool="' + esc(m.id) + '">＋ 新增服务此池的上游</button></div></div>';
+    }).join('');
+
+    // 拖拽提示
+    cards = '<div class="card" style="padding:10px 16px"><span class="sub">💡 拖动任意一行可调整池内优先级（按新顺序重新分配），或拖到别的池卡片完成换池（真实模型 id 沿用，可在编辑里改）。</span></div>' + cards;
+
+    // 不属于任何池的上游也不能丢，单独一个卡片兜底
+    var unassigned = draft.upstreams.filter(function (u) {
+      return !(u.modelMap && draft.models.some(function (m) { return u.modelMap[m.id]; }));
+    });
+    if (unassigned.length) {
+      cards += '<div class="card"><h2>未分配（modelMap 未映射到任何池）</h2><table><thead><tr><th>优先级</th><th>上游</th><th>基地址</th><th>key</th><th>实时状态</th><th>操作</th></tr></thead><tbody>' +
+        unassigned.map(function (u) {
+          var rt = runtimeUpstream(u.id);
+          return '<tr class="' + (u.enabled === false ? 'disabled' : '') + '">' +
+            '<td class="num">' + esc(u.priority) + '</td>' +
+            '<td>' + esc(u.displayName || u.id) + '<div class="sub"><code>' + esc(u.id) + '</code></div></td>' +
+            '<td><code class="sub">' + esc(u.baseURL) + '</code></td>' +
+            '<td>' + keyCell(u) + '</td>' +
+            '<td>' + healthBadge(rt) + '</td>' +
+            '<td style="white-space:nowrap">' +
+              '<button class="btn sm" data-op="toggle" data-id="' + esc(u.id) + '">' + (u.enabled === false ? '启用' : '停用') + '</button> ' +
+              '<button class="btn sm" data-op="edit" data-id="' + esc(u.id) + '">编辑</button> ' +
+              '<button class="btn sm danger" data-op="del" data-id="' + esc(u.id) + '">删除</button>' +
+            '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+
+    return cards + '<div style="margin-top:4px"><button class="btn primary" data-op="new">＋ 新增上游（不预填池）</button></div>';
+  }
+
+  function mmapInputs(u) {
+    return (draft.models || []).map(function (m) {
+      var v = (u.modelMap || {})[m.id] || '';
+      return '<div><label><span class="lbl">池 ' + esc(m.id) + ' → 真实模型 id（留空=不服务）</span>' +
+        '<input type="text" data-mmap="' + esc(m.id) + '" value="' + esc(v) + '" placeholder="' + esc(m.id) + '"></label></div>';
+    }).join('');
+  }
+
+  function upstreamEditor() {
+    var u = null;
+    if (editing === 'new') {
+      u = { id: '', displayName: '', priority: 100, baseURL: 'https://', apiKey: '', modelMap: {},
+            maxInputTokens: '', supportsImages: '', minGapMs: '', enabled: true };
+    } else {
+      u = draft.upstreams.filter(function (x) { return x.id === editing; })[0];
+      if (!u) { editing = null; return upstreamsPage(); }
+      u = clone(u);
+    }
+    var isNew = editing === 'new';
+    var poolHint = isNew && newPrefillPool
+      ? '<p class="sub" style="margin:0 0 8px">将为池 <code>' + esc(newPrefillPool) + '</code> 新增上游：在最下面「池 ' + esc(newPrefillPool) + '」的映射框里填该上游的真实模型 id。</p>'
+      : '';
+    return '<div class="card"><h2>' + (isNew ? '新增上游' : '编辑上游 ' + esc(u.id)) + '</h2>' + poolHint +
+      '<div class="form">' +
+      '<div><label><span class="lbl">id（唯一，英文/数字/-/_）</span>' +
+        '<input type="text" id="f-id" value="' + esc(u.id) + '">'
+        + (isNew ? '' : '<div class="hint">改 id 会让该上游的历史统计（成功/429 计数）归零，冷却状态也会重置</div>') + '</label></div>' +
+      '<div><label><span class="lbl">显示名称</span><input type="text" id="f-displayName" value="' + esc(u.displayName || '') + '"></label></div>' +
+      '<div><label><span class="lbl">优先级（越大越优先，同优先级轮询）</span><input type="number" id="f-priority" value="' + esc(u.priority) + '"></label></div>' +
+      '<div><label><span class="lbl">baseURL（到 /v1 结尾）</span><input type="text" id="f-baseURL" value="' + esc(u.baseURL || '') + '"></label></div>' +
+      '<div class="full"><label><span class="lbl">apiKey</span><input type="text" id="f-apiKey" value="' + esc(u.apiKey || '') + '" placeholder="如 ${PROVIDER_A_KEY}，或直接粘贴 sk-… 明文">'
+        + (isNew ? '' : '<div class="hint">保持 ${引用} 不变即沿用原 key；粘贴明文会自动生成新引用并存入 secrets.json</div>') + '</label></div>' +
+      '<div class="full"><div class="lbl">上游工具（不落盘，用当前填的地址 + key 现场试一次）</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+        '<button type="button" class="btn sm" data-op="fetch-models">拉取模型列表</button>' +
+        '<button type="button" class="btn sm" data-op="test-upstream">测试连通</button>' +
+        '<span id="u-tools-result" class="sub">测试连通可只填地址+key；填了映射模型则顺便打一次 8 token 微型生成端到端验证</span>' +
+        '</div>' +
+        '<div id="u-models-chips"></div></div>' +
+      '<div class="full"><div class="lbl">模型映射 <span class="sub">一个上游只服务一个池：某池填了模型 id 后其余池锁定，清空后恢复</span></div><div class="mmap">' + mmapInputs(u) + '</div></div>' +
+      '<div><label><span class="lbl">最大输入 tokens（留空=不限）</span><input type="number" id="f-maxInputTokens" value="' + esc(u.maxInputTokens === undefined || u.maxInputTokens === null ? '' : u.maxInputTokens) + '"></label></div>' +
+      '<div><label><span class="lbl">最大输出 tokens（参考，不入配置）</span><input type="number" id="f-maxOutputRef" readonly placeholder="点拉取到的模型自动填入"></label></div>' +
+      '<div><label><span class="lbl">最小请求间隔 ms（留空=用全局默认）</span><input type="number" id="f-minGapMs" value="' + esc(u.minGapMs === undefined || u.minGapMs === null ? '' : u.minGapMs) + '"></label></div>' +
+      '<div><label><span class="lbl">支持图片</span><select id="f-supportsImages">' +
+        '<option value=""' + (u.supportsImages === undefined ? ' selected' : '') + '>— 默认（是）</option>' +
+        '<option value="true"' + (u.supportsImages === true ? ' selected' : '') + '>是</option>' +
+        '<option value="false"' + (u.supportsImages === false ? ' selected' : '') + '>否</option></select></label></div>' +
+      '<div><label><span class="lbl">启用</span><select id="f-enabled">' +
+        '<option value="true"' + (u.enabled !== false ? ' selected' : '') + '>启用</option>' +
+        '<option value="false"' + (u.enabled === false ? ' selected' : '') + '>停用</option></select></label></div>' +
+      '</div>' +
+      '<div class="editor-actions">' +
+        '<button class="btn primary" data-op="save-upstream">保存到草稿</button>' +
+        '<button class="btn" data-op="cancel-upstream">取消</button>' +
+        '<span class="sub">保存到草稿后，还需右上角「保存并热重载」才会写入 config.json / secrets.json</span>' +
+      '</div></div>';
+  }
+
+  function modelsPage() {
+    if (editingModel) return modelEditor();
+    var rows = (draft.models || []).map(function (m) {
+      var serving = draft.upstreams.filter(function (u) { return (u.modelMap || {})[m.id]; }).length;
+      return '<tr><td><code>' + esc(m.id) + '</code></td><td>' + esc(m.name || m.id) + '</td>' +
+        '<td class="num">' + Number(m.contextWindow || 0).toLocaleString() + '</td>' +
+        '<td class="num">' + (m.image ? '是' : '否') + '</td>' +
+        '<td class="num">' + serving + '</td>' +
+        '<td style="white-space:nowrap"><button class="btn sm" data-op="edit-model" data-id="' + esc(m.id) + '">编辑</button> ' +
+        '<button class="btn sm danger" data-op="del-model" data-id="' + esc(m.id) + '">删除</button></td></tr>';
+    }).join('');
+    return '<div class="card"><h2>模型池 <span class="sub">池是对外暴露的「模型名」，上游通过 modelMap 决定用哪个真实模型服务它</span></h2>' +
+      '<table><thead><tr><th>池 id</th><th>名称</th><th>上下文窗口</th><th>图片</th><th>服务上游数</th><th>操作</th></tr></thead><tbody>' +
+      (rows || '<tr><td colspan="6" class="empty">没有池，点下面新增</td></tr>') + '</tbody></table></div>' +
+      '<button class="btn primary" data-op="new-model">＋ 新增模型池</button>';
+  }
+
+  // ---- 日志 ----
+  function loadLogs() {
+    api('/logs?limit=200').then(json).then(function (payload) {
+      logsData = payload.logs || [];
+      if (TAB === 'logs') render();
+    }).catch(function (e) {
+      if (e && e.message === 'unauthorized') return;
+      logsData = [];
+      if (TAB === 'logs') render();
+    });
+  }
+
+  /** 换挡链路：attempts 里按顺序的上游 id，去连续重复。失败的尝试带原因提示，悬停可看该上游实际调用的模型。 */
+  function chainOf(entry) {
+    var chain = [];
+    (entry.attempts || []).forEach(function (a) {
+      if (!a || !a.upstream) return;
+      var last = chain[chain.length - 1];
+      if (last && last.id === a.upstream) return;
+      chain.push({ id: a.upstream, outcome: a.outcome, error: a.error, skipped: a.skipped, model: a.model });
+    });
+    if (!chain.length) return '<span class="sub">—</span>';
+    return chain.map(function (node) {
+      var bad = node.outcome && node.outcome !== 'ok' && node.outcome !== 'skipped';
+      var tip = [];
+      if (node.model) tip.push('模型 ' + node.model);
+      if (node.error) tip.push('错误 ' + node.error);
+      var tipAttr = tip.length ? ' title="' + esc(tip.join(' · ')) + '"' : '';
+      return bad
+        ? '<code class="err"' + tipAttr + '>' + esc(node.id) + '</code>'
+        : '<code' + tipAttr + '>' + esc(node.id) + '</code>';
+    }).join(' <span class="sub">→</span> ');
+  }
+
+  /** ISO(UTC) → 本地时区的 MM-DD HH:MM:SS；非法或缺失给占位。 */
+  function localTime(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '—';
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+
+  function logsPage() {
+    if (!logsData) return '<div class="card"><div class="empty">加载中…</div></div>';
+    if (!logsData.length) {
+      return '<div class="card"><h2>调用日志</h2><div class="empty">还没有调用记录（logs/requests.jsonl 为空）<br><span class="sub">网关每次转发都会往这里写一行</span></div></div>';
+    }
+    var rows = logsData.map(function (entry) {
+      var a = localTime(entry.startedAt);
+      var b = localTime(entry.ts);
+      var badge = entry.outcome === 'ok'
+        ? '<span class="badge ok">成功</span>'
+        : entry.outcome === 'pool_exhausted'
+          ? '<span class="badge bad">池不可用</span>'
+          : entry.outcome === 'aborted'
+            ? '<span class="badge cool">客户端中断</span>'
+            : entry.outcome === 'stream_error'
+              ? '<span class="badge bad">流中断</span>'
+              : '<span class="badge cool">被拒</span>';
+      var switched = (entry.attempts || []).filter(function (x) { return x && x.outcome && x.outcome !== 'skipped'; }).length > 1;
+      // 交付实际由谁完成：取最后一条成功的尝试，带上游模型名与首字延迟
+      var landed = (entry.attempts || []).filter(function (x) { return x && x.outcome === 'ok'; }).pop();
+      var fmtMs = function (v) { return v == null ? '' : (v >= 1000 ? (v / 1000).toFixed(1) + 's' : v + 'ms'); };
+      var landedLine = landed
+        ? '<div class="sub">落在 ' + esc(landed.upstream) + (landed.model ? ' · ' + esc(landed.model) : '') + (landed.ttfb != null ? ' · 首字 ' + fmtMs(landed.ttfb) : '') + '</div>'
+        : (entry.upstream ? '<div class="sub">落在 ' + esc(entry.upstream) + '</div>' : '');
+      // 被中断的流：最后一个尝试若没有首字，说明上游还在思考客户端就跑了
+      var lastAttempt = (entry.attempts || []).slice(-1)[0];
+      var noFirstByte = (entry.outcome === 'aborted' || entry.outcome === 'stream_error') && lastAttempt && lastAttempt.ttfb == null;
+      if (noFirstByte) landedLine += '<div class="sub">未收到首字</div>';
+      // 中断时的传输状态：距上一字小 = 还在猛流被 deadline 掐；大 = 上游卡壳被间隔超时掐
+      if (lastAttempt && (entry.outcome === 'aborted' || entry.outcome === 'stream_error') && lastAttempt.chunks != null) {
+        var kb = lastAttempt.bytes ? (lastAttempt.bytes / 1024).toFixed(1) + 'KB' : '0KB';
+        var gap = lastAttempt.idleMs != null ? ' · 距上一字 ' + fmtMs(lastAttempt.idleMs) : '';
+        landedLine += '<div class="sub">已传 ' + kb + ' / ' + lastAttempt.chunks + ' chunks' + gap + '</div>';
+      } else if (lastAttempt && entry.outcome === 'ok' && lastAttempt.chunks != null && entry.stream) {
+        landedLine += '<div class="sub">' + (lastAttempt.bytes ? (lastAttempt.bytes / 1024).toFixed(1) + 'KB' : '') + ' / ' + lastAttempt.chunks + ' chunks</div>';
+      }
+      return '<tr>' +
+        '<td class="num" style="white-space:nowrap">' + esc(a) + ' → ' + esc(b) + '<div class="sub">' + (entry.ms != null ? entry.ms + ' ms' : '') + '</div></td>' +
+        '<td><code>' + esc(entry.model || '?') + '</code>' + (entry.stream ? '<div class="sub">流式</div>' : '') + '</td>' +
+        '<td>' + chainOf(entry) + (switched ? ' <span class="badge cool">换挡</span>' : '') + '</td>' +
+        '<td>' + esc(entry.title || '') + (entry.estimatedTokens ? '<div class="sub">≈' + entry.estimatedTokens + ' tokens</div>' : '') + '</td>' +
+        '<td>' + badge + landedLine + '</td>' +
+        '</tr>';
+    }).join('');
+    return '<div class="card"><h2>调用日志 <span class="sub">最近 ' + logsData.length + ' 条 · 每 8 秒自动刷新 · 红色上游 = 该次尝试失败（悬停看原因与模型）</span></h2>' +
+      '<table><thead><tr><th>请求 → 完成</th><th>池</th><th>换挡链路</th><th>主题</th><th>结果</th></tr></thead><tbody>' +
+      rows + '</tbody></table></div>';
+  }
+
+  function modelEditor() {
+    var m;
+    if (editingModel === 'new') m = { id: '', name: '', contextWindow: 1048576, image: true };
+    else {
+      m = (draft.models || []).filter(function (x) { return x.id === editingModel; })[0];
+      if (!m) { editingModel = null; return modelsPage(); }
+      m = clone(m);
+    }
+    var isNew = editingModel === 'new';
+    return '<div class="card"><h2>' + (isNew ? '新增模型池' : '编辑模型池 ' + esc(m.id)) + '</h2>' +
+      '<div class="form">' +
+      '<div><label><span class="lbl">池 id（对外模型名，如 chat）</span><input type="text" id="m-id" value="' + esc(m.id) + '" ' + (isNew ? '' : 'readonly') + '></label></div>' +
+      '<div><label><span class="lbl">显示名称</span><input type="text" id="m-name" value="' + esc(m.name || '') + '"></label></div>' +
+      '<div><label><span class="lbl">上下文窗口（token 数）</span><input type="number" id="m-contextWindow" value="' + esc(m.contextWindow) + '"></label></div>' +
+      '<div><label><span class="lbl">支持图片输入</span><select id="m-image">' +
+        '<option value="true"' + (m.image !== false ? ' selected' : '') + '>是</option>' +
+        '<option value="false"' + (m.image === false ? ' selected' : '') + '>否</option></select></label></div>' +
+      '</div>' +
+      '<div class="editor-actions">' +
+        '<button class="btn primary" data-op="save-model">保存到草稿</button>' +
+        '<button class="btn" data-op="cancel-model">取消</button>' +
+      '</div></div>';
+  }
+
+  // ---- 事件 ----
+  function bindMain() {
+    // 表单里的按钮（编辑器）
+    var btns = main.querySelectorAll('button[data-op]');
+    for (var i = 0; i < btns.length; i++) btns[i].onclick = onOp;
+    // 模型映射 input 实时写入草稿（不触发 dirty，等"保存到草稿"）
+    // 记录最近聚焦的映射框，供「拉取模型」的 chip 点击填入
+    var mmaps = main.querySelectorAll('input[data-mmap]');
+    for (var j = 0; j < mmaps.length; j++) {
+      mmaps[j].addEventListener('focus', function () { lastMmapFocus = this; });
+      mmaps[j].addEventListener('input', refreshMmapLock);
+    }
+    refreshMmapLock();
+  }
+
+  /**
+   * 单池锁定：一个上游只服务一个池，避免一份 key 在多个池之间串味。
+   * 任一映射框非空 → 第一个非空池保持可填，其余池禁用并清空；全部清空后恢复。
+   */
+  function refreshMmapLock() {
+    var inputs = main.querySelectorAll('input[data-mmap]');
+    var locked = null;
+    for (var i = 0; i < inputs.length; i++) {
+      if (inputs[i].value.trim()) { locked = inputs[i]; break; }
+    }
+    for (var j = 0; j < inputs.length; j++) {
+      var el = inputs[j];
+      var disabled = Boolean(locked) && el !== locked;
+      el.disabled = disabled;
+      if (disabled && el.value) el.value = '';
+    }
+    if (lastMmapFocus && lastMmapFocus.disabled) lastMmapFocus = locked;
+  }
+
+  /** chip 点击后把该模型元数据同步进编辑器：上下文→最大输入，最大输出→参考框；缺字段不动。 */
+  function applyModelMeta(m) {
+    if (!m) return;
+    var hasCtx = Number.isFinite(m.contextWindow) && m.contextWindow > 0;
+    var hasOut = Number.isFinite(m.maxOutput) && m.maxOutput > 0;
+    if (hasCtx && $('#f-maxInputTokens')) $('#f-maxInputTokens').value = m.contextWindow;
+    if (hasOut && $('#f-maxOutputRef')) $('#f-maxOutputRef').value = m.maxOutput;
+    var bits = [];
+    if (hasCtx) bits.push('上下文 ' + m.contextWindow.toLocaleString());
+    if (hasOut) bits.push('最大输出 ' + m.maxOutput.toLocaleString() + '（参考，不入配置）');
+    if (m.image === true) bits.push('多模态');
+    else if (m.image === false) bits.push('纯文本');
+    toolsResult('<span class="badge ok">已填入</span> ' + esc(m.id) + (bits.length ? '<br><span class="sub">' + bits.map(esc).join(' · ') + '</span>' : ''));
+  }
+
+  /** 取编辑器当前填的 baseURL/apiKey；编辑已有上游时附 id 以便复用已存 key */
+  function editorUpstreamInfo() {
+    var baseURL = ($('#f-baseURL') ? $('#f-baseURL').value : '').trim();
+    var apiKey = ($('#f-apiKey') ? $('#f-apiKey').value : '').trim();
+    return { baseURL: baseURL, apiKey: apiKey, savedUpstreamId: editing && editing !== 'new' ? editing : '' };
+  }
+
+  function toolsResult(html) {
+    var el = $('#u-tools-result');
+    if (el) el.innerHTML = html;
+  }
+
+  /** 拉取模型列表：GET {baseURL}/models，把 id 渲染成可点 chip + datalist 自动补全 */
+  function fetchModelsForEditor() {
+    if (toolsBusy) return;
+    var info = editorUpstreamInfo();
+    if (!/^https?:\/\//i.test(info.baseURL)) { toast('先填 baseURL 再拉取', 'err'); return; }
+    toolsBusy = true;
+    toolsResult('拉取中…');
+    api('/upstream/fetch-models', { method: 'POST', body: JSON.stringify(info) })
+      .then(json)
+      .then(function (p) {
+        toolsBusy = false;
+        if (p.ok) {
+          fetchedModels = p.models || [];
+          toolsResult('<span class="badge ok">成功</span> 拿到 ' + fetchedModels.length + ' 个模型（HTTP ' + p.status + '，' + p.ms + 'ms），点模型填入映射框');
+          renderModelChips();
+        } else {
+          fetchedModels = [];
+          toolsResult('<span class="badge bad">失败</span> ' + esc(p.error || '未知错误') + (p.status ? '（HTTP ' + p.status + '）' : ''));
+        }
+      })
+      .catch(function (e) {
+        toolsBusy = false;
+        toolsResult('<span class="badge bad">失败</span> 请求未送达');
+      });
+  }
+
+  function renderModelChips() {
+    var box = $('#u-models-chips');
+    if (!box) return;
+    var metaOf = function (m) {
+      var bits = [];
+      if (Number.isFinite(m.contextWindow)) bits.push('上下文 ' + m.contextWindow.toLocaleString());
+      if (Number.isFinite(m.maxOutput)) bits.push('最大输出 ' + m.maxOutput.toLocaleString());
+      if (m.image === true) bits.push('多模态');
+      return bits.join(' · ');
+    };
+    var html = '<datalist id="dl-models">' + fetchedModels.map(function (m) { return '<option value="' + esc(m.id) + '"></option>'; }).join('') + '</datalist>';
+    html += fetchedModels.map(function (m) {
+      return '<button type="button" class="btn sm" data-op="model-chip" data-id="' + esc(m.id) + '" title="' + esc(metaOf(m)) + '" style="margin:2px">' + esc(m.id) + '</button>';
+    }).join('');
+    box.innerHTML = html;
+    // innerHTML 后的 chip 按钮要重新绑 onclick
+    var btns = box.querySelectorAll('button[data-op]');
+    for (var i = 0; i < btns.length; i++) btns[i].onclick = onOp;
+    // 映射输入框挂 datalist：输入时自动补全
+    var inputs = main.querySelectorAll('input[data-mmap]');
+    for (var j = 0; j < inputs.length; j++) inputs[j].setAttribute('list', 'dl-models');
+  }
+
+  /** 测试连通：有映射模型则端到端微型生成，否则只验连通+鉴权 */
+  function testUpstreamFromEditor() {
+    if (toolsBusy) return;
+    var info = editorUpstreamInfo();
+    if (!/^https?:\/\//i.test(info.baseURL)) { toast('先填 baseURL 再测试', 'err'); return; }
+    var model = '';
+    var inputs = main.querySelectorAll('input[data-mmap]');
+    for (var i = 0; i < inputs.length; i++) {
+      var v = inputs[i].value.trim();
+      if (v) { model = v; break; }
+    }
+    info.model = model;
+    toolsBusy = true;
+    toolsResult('测试中…' + (model ? '（用 ' + esc(model) + ' 打一次微型生成）' : '（未填模型，只验连通与鉴权）'));
+    api('/upstream/test', { method: 'POST', body: JSON.stringify(info) })
+      .then(json)
+      .then(function (p) {
+        toolsBusy = false;
+        if (p.ok) {
+          toolsResult('<span class="badge ok">连通</span> ' + p.ms + 'ms' + (p.model ? ' · 模型 ' + esc(p.model) + ' 已应答' : ''));
+        } else {
+          toolsResult('<span class="badge bad">失败</span> ' + esc(p.error || '未知错误') + (p.status ? '（HTTP ' + p.status + '）' : ''));
+        }
+      })
+      .catch(function (e) {
+        toolsBusy = false;
+        toolsResult('<span class="badge bad">失败</span> 请求未送达');
+      });
+  }
+
+  // ---- 拖拽：同池重排优先级，跨池迁移映射 ----
+  var dragData = null;
+
+  function cleanupDrag() {
+    dragData = null;
+    main.querySelectorAll('.dragging, .drag-over').forEach(function (el) { el.classList.remove('dragging', 'drag-over'); });
+  }
+
+  /** 把 upstream 移动到 toPool 里 beforeId 之前（after=false）或之后（after=true） */
+  function moveUpstream(upstreamId, fromPool, toPool, beforeId, after) {
+    var u = findU(upstreamId);
+    if (!u || !fromPool || !toPool || fromPool === toPool && beforeId === upstreamId) return;
+    // 跨池：改 modelMap 键，真实模型 id 沿用
+    if (fromPool !== toPool) {
+      var realModel = (u.modelMap || {})[fromPool];
+      if (!realModel) { toast('该上游在源池没有映射，无法迁移', 'err'); return; }
+      if ((u.modelMap || {})[toPool]) {
+        if (!window.confirm('该上游已服务目标池「' + toPool + '」（映射 ' + u.modelMap[toPool] + '），覆盖为 ' + realModel + '？')) return;
+      }
+      delete u.modelMap[fromPool];
+      u.modelMap[toPool] = realModel;
+    }
+    // 目标池按当前优先级降序的现有顺序，插入到落点
+    var poolList = draft.upstreams.filter(function (x) { return x.id !== upstreamId && (x.modelMap || {})[toPool]; })
+      .sort(function (a, b) { return (b.priority || 0) - (a.priority || 0); });
+    var idx = beforeId ? poolList.findIndex(function (x) { return x.id === beforeId; }) : -1;
+    if (idx < 0) poolList.push(u);
+    else poolList.splice(after ? idx + 1 : idx, 0, u);
+    // 同池拖回原位（顺序未变）直接收工
+    var before = draft.upstreams.filter(function (x) { return (x.modelMap || {})[toPool]; })
+      .sort(function (a, b) { return (b.priority || 0) - (a.priority || 0); });
+    if (before.length === poolList.length && before.every(function (x, i) { return x.id === poolList[i].id; })) {
+      cleanupDrag(); render(); return;
+    }
+    // 优先级数值集合不变，按新顺序重新分配（保证新顺序仍是降序）
+    var values = poolList.map(function (x) { return x.priority || 0; }).sort(function (a, b) { return b - a; });
+    poolList.forEach(function (x, i) { x.priority = values[i]; });
+    // 数组顺序同步调整：让相同优先级时渲染顺序仍与拖动一致
+    var rest = draft.upstreams.filter(function (x) { return !(x.modelMap || {})[toPool]; });
+    draft.upstreams = rest.concat(poolList);
+    setDirty(true);
+    cleanupDrag();
+    toast(fromPool === toPool ? '已调整优先级（记得保存）' : '已从 ' + fromPool + ' 移到 ' + toPool + '（记得保存）', 'warn');
+    render();
+  }
+
+  main.addEventListener('dragstart', function (e) {
+    var tr = e.target.closest('tr[data-upstream]');
+    if (!tr) return;
+    dragData = { upstreamId: tr.getAttribute('data-upstream'), fromPool: tr.getAttribute('data-pool') };
+    tr.classList.add('dragging');
+    try { e.dataTransfer.setData('text/plain', dragData.upstreamId); e.dataTransfer.effectAllowed = 'move'; } catch (err) { /* 忽略 */ }
+  });
+  main.addEventListener('dragover', function (e) {
+    if (!dragData) return;
+    var tr = e.target.closest('tr[data-upstream]');
+    if (!tr) return;
+    e.preventDefault(); // 允许 drop
+    try { e.dataTransfer.dropEffect = 'move'; } catch (err) { /* 忽略 */ }
+    if (tr.getAttribute('data-upstream') !== dragData.upstreamId) {
+      main.querySelectorAll('.drag-over').forEach(function (el) { el.classList.remove('drag-over'); });
+      tr.classList.add('drag-over');
+    }
+  });
+  main.addEventListener('drop', function (e) {
+    if (!dragData) return;
+    var tr = e.target.closest('tr[data-upstream]');
+    if (!tr) { cleanupDrag(); return; }
+    e.preventDefault();
+    var after = false;
+    var rect = tr.getBoundingClientRect();
+    if (rect.height > 0 && e.clientY - rect.top > rect.height / 2) after = true;
+    moveUpstream(dragData.upstreamId, dragData.fromPool, tr.getAttribute('data-pool'), tr.getAttribute('data-upstream'), after);
+  });
+  main.addEventListener('dragend', cleanupDrag);
+  main.addEventListener('dragleave', function (e) {
+    var tr = e.target.closest('tr[data-upstream]');
+    if (tr && !main.contains(e.relatedTarget)) tr.classList.remove('drag-over');
+  });
+
+  function onOp(e) {
+    var op = e.currentTarget.getAttribute('data-op');
+    var id = e.currentTarget.getAttribute('data-id');
+    if (op === 'toggle') {
+      var u = findU(id); if (u) { u.enabled = u.enabled === false ? true : false; setDirty(true); render(); }
+    } else if (op === 'edit') { rememberScroll(); editing = id; editingModel = null; render(); }
+    else if (op === 'new') { rememberScroll(); editing = 'new'; editingModel = null; newPrefillPool = e.currentTarget.getAttribute('data-pool') || ''; render(); }
+    else if (op === 'cancel-upstream') { editing = null; newPrefillPool = ''; render(); restoreScroll(); }
+    else if (op === 'save-upstream') { saveUpstreamDraft(); }
+    else if (op === 'fetch-models') { fetchModelsForEditor(); }
+    else if (op === 'test-upstream') { testUpstreamFromEditor(); }
+    else if (op === 'model-chip') {
+      // 点拉到的模型 id：填进最近聚焦的映射框，并同步元数据（上下文/最大输出）
+      if (!lastMmapFocus) { toast('先点一下要填的「池 → 真实模型 id」输入框', 'warn'); return; }
+      var meta = fetchedModels.filter(function (m) { return m.id === id; })[0] || null;
+      lastMmapFocus.value = id;
+      lastMmapFocus.focus();
+      applyModelMeta(meta);
+      refreshMmapLock();
+    }
+    else if (op === 'dup') {
+      var src = findU(id); if (!src) return;
+      var copy = clone(src);
+      copy.id = src.id + '-copy';
+      copy.displayName = (src.displayName || src.id) + '（复制）';
+      draft.upstreams.push(copy);
+      setDirty(true); toast('已复制，记得保存'); render();
+    } else if (op === 'del') {
+      var target = findU(id);
+      if (!target) return;
+      if (!window.confirm('确认删除上游「' + (target.displayName || id) + '」？')) return;
+      draft.upstreams = draft.upstreams.filter(function (x) { return x.id !== id; });
+      setDirty(true); render();
+    } else if (op === 'edit-model') { rememberScroll(); editingModel = id; editing = null; render(); }
+    else if (op === 'new-model') { rememberScroll(); editingModel = 'new'; editing = null; render(); }
+    else if (op === 'cancel-model') { editingModel = null; render(); restoreScroll(); }
+    else if (op === 'save-model') { saveModelDraft(); }
+    else if (op === 'del-model') {
+      var mm = (draft.models || []).filter(function (x) { return x.id === id; })[0];
+      if (!mm) return;
+      var refs = draft.upstreams.filter(function (x) { return (x.modelMap || {})[id]; }).length;
+      var warn = refs ? '（仍有 ' + refs + ' 个上游的 modelMap 引用此池，保存后引用保留但不再对外暴露）' : '';
+      if (!window.confirm('确认删除模型池「' + id + '」？' + warn)) return;
+      draft.models = draft.models.filter(function (x) { return x.id !== id; });
+      setDirty(true); render();
+    }
+  }
+
+  function findU(id) {
+    return draft.upstreams.filter(function (x) { return x.id === id; })[0];
+  }
+
+  function saveUpstreamDraft() {
+    var isNew = editing === 'new';
+    var id = ('' + ($('#f-id') ? $('#f-id').value : '')).trim();
+    if (!id) { toast('id 不能为空', 'err'); return; }
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) { toast('id 只能含字母、数字、-、_', 'err'); return; }
+    // 唯一性检查：编辑时排除自身（允许改名）
+    var dup = draft.upstreams.filter(function (x) { return x.id === id && x.id !== editing; });
+    if (dup.length) { toast('id 已存在：' + id, 'err'); return; }
+    if (!isNew && id !== editing && !window.confirm('确认把上游「' + editing + '」改名为「' + id + '」？\n该上游的历史统计（成功/429 计数）会归零，冷却状态重置。')) return;
+    var baseURL = $('#f-baseURL') ? $('#f-baseURL').value.trim() : '';
+    if (!/^https?:\/\//i.test(baseURL)) { toast('baseURL 必须是 http(s) 地址', 'err'); return; }
+    var apiKey = $('#f-apiKey') ? $('#f-apiKey').value.trim() : '';
+    if (!apiKey) { toast('apiKey 不能为空（写 ${引用} 或粘贴明文）', 'err'); return; }
+
+    var modelMap = {};
+    var inputs = main.querySelectorAll('input[data-mmap]');
+    for (var i = 0; i < inputs.length; i++) {
+      var key = inputs[i].getAttribute('data-mmap');
+      var val = inputs[i].value.trim();
+      if (val) modelMap[key] = val;
+    }
+    var numOrUndef = function (sel) {
+      if (!$(sel)) return undefined;
+      var v = $(sel).value.trim();
+      if (v === '') return undefined;
+      var n = Number(v);
+      return Number.isFinite(n) ? n : undefined;
+    };
+    var tri = function (sel) {
+      var v = $(sel) ? $(sel).value : '';
+      return v === '' ? undefined : v === 'true';
+    };
+    var next = {
+      id: id,
+      displayName: ($('#f-displayName') ? $('#f-displayName').value.trim() : '') || id,
+      priority: Number($('#f-priority') ? $('#f-priority').value : 0) || 0,
+      baseURL: baseURL,
+      apiKey: apiKey,
+      modelMap: modelMap,
+      maxInputTokens: numOrUndef('#f-maxInputTokens'),
+      supportsImages: tri('#f-supportsImages'),
+      minGapMs: numOrUndef('#f-minGapMs'),
+      enabled: tri('#f-enabled'),
+    };
+    // 编辑时若用户改了 id，同步所有 modelMap 引用不需要（modelMap 在上游内部）
+    if (isNew) draft.upstreams.push(next);
+    else {
+      var idx = draft.upstreams.findIndex(function (x) { return x.id === editing; });
+      if (idx < 0) { toast('找不到要编辑的上游', 'err'); return; }
+      draft.upstreams[idx] = next;
+    }
+    editing = null;
+    newPrefillPool = '';
+    setDirty(true);
+    render();
+    restoreScroll();
+  }
+
+  function saveModelDraft() {
+    var isNew = editingModel === 'new';
+    var id = ('' + ($('#m-id') ? $('#m-id').value : '')).trim();
+    if (!id) { toast('池 id 不能为空', 'err'); return; }
+    var cw = Number($('#m-contextWindow') ? $('#m-contextWindow').value : 0);
+    if (!Number.isFinite(cw) || cw <= 0) { toast('上下文窗口必须是正整数', 'err'); return; }
+    var next = {
+      id: id,
+      name: ($('#m-name') ? $('#m-name').value.trim() : '') || id,
+      contextWindow: cw,
+      image: $('#m-image') ? $('#m-image').value !== 'false' : true,
+    };
+    if (isNew) {
+      if ((draft.models || []).some(function (x) { return x.id === id; })) { toast('池 id 已存在', 'err'); return; }
+      draft.models.push(next);
+    } else {
+      var idx = (draft.models || []).findIndex(function (x) { return x.id === editingModel; });
+      if (idx < 0) { toast('找不到要编辑的池', 'err'); return; }
+      draft.models[idx] = next;
+    }
+    editingModel = null;
+    setDirty(true);
+    render();
+    restoreScroll();
+  }
+
+  // ---- 顶栏 ----
+  document.querySelector('nav.tabs').addEventListener('click', function (e) {
+    var t = e.target.closest('.tab');
+    if (!t) return;
+    setTab(t.getAttribute('data-tab'));
+    render();
+  });
+  $('#save').onclick = save;
+  $('#revert').onclick = function () {
+    if (!window.confirm('放弃所有未保存的修改？')) return;
+    draft = { models: clone(state.models), upstreams: clone(state.upstreams) };
+    setDirty(false); editing = null; editingModel = null; render();
+  };
+  $('#apply-token').onclick = applyToken;
+  var tokenInput = $('#token-input');
+  tokenInput.value = token;
+  tokenInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') applyToken(); });
+
+  // ---- 启动：URL 里有 #tab= 就回到那个标签页 ----
+  (function () {
+    var m = /^#tab=(\w+)$/.exec(location.hash || '');
+    if (m && document.querySelector('nav.tabs .tab[data-tab="' + m[1] + '"]')) setTab(m[1]);
+  })();
+
+  // ---- 轮询：只在非编辑态刷新实时数据，编辑中绝不打断 ----
+  load();
+  pollTimer = setInterval(function () {
+    if (editing || editingModel || dirty) return;
+    if (TAB === 'logs') { loadLogs(); return; }
+    api('/state').then(json).then(function (payload) {
+      state = payload;
+      render();
+      $('#live').textContent = '网关在线';
+      $('#live').classList.remove('off');
+    }).catch(function (e) {
+      // 口令缺失/错误不该显示"连接失败"，输入条已经提示用户
+      if (e && e.message === 'unauthorized') return;
+      $('#live').textContent = '连接失败';
+      $('#live').classList.add('off');
+    });
+  }, 8000);
+})();
+</script>
+</body>
+</html>
